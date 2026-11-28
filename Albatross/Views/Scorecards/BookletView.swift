@@ -92,8 +92,9 @@ struct BookletView: View {
         // The insets are read from the live layout and handed to each page as padding.
         GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
+            // The measured strip already includes its own padding above the home bar, so only the gap above it is added.
             let bottomReserve = showsStrip
-                ? stripHeight + max(insets.bottom, 12) + 12
+                ? stripHeight + 12
                 : insets.bottom + 12
 
             ZStack(alignment: .bottom) {
@@ -435,8 +436,9 @@ private struct BookletPages: View {
             round: round,
             activeHole: activeHole,
             // The back and options buttons float over the top of a single page. Where the system reports no top inset
-            // (the Duo's outer screen), keep the banner clear of them. A spread has no room to spare.
-            topInset: isSpread ? insets.top : max(insets.top, 60),
+            // (the Duo's outer screen) they end about 72 points down, so the banner starts a clear 16 points below them.
+            // A spread has no room to spare.
+            topInset: isSpread ? insets.top : max(insets.top, 76),
             bottomReserve: bottomReserve,
             opensCourse: showsHeader,
             paper: appearance.pageColor(for: round),
@@ -873,7 +875,7 @@ private struct DownTable: View {
     let tracks: Bool
     var onSelect: (Int) -> Void
 
-    @ScaledMetric(relativeTo: .body) private var minimumRowHeight: CGFloat = 28
+    @ScaledMetric(relativeTo: .body) private var minimumRowHeight: CGFloat = 24
     @ScaledMetric(relativeTo: .caption) private var bandHeight: CGFloat = 28
     @ScaledMetric(relativeTo: .body) private var totalRowHeight: CGFloat = 36
 

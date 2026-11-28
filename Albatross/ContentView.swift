@@ -81,10 +81,13 @@ extension EnvironmentValues {
     @Entry var tabSelection: Binding<Int>?
 }
 
-/// The button in the corner that opens the sections as a bubble. The menu grows out of the button,
-/// and the current section has a checkmark.
+/// The button that opens the sections as a bubble. It shows the section you are in, in a circle of its own beside the clock,
+/// as the navigation control does in Apple's own apps, not one more icon in the row of actions. The menu grows out of
+/// the button, and the current section has a checkmark.
 private struct TabMenuButton: View {
     @Binding var selection: Int
+
+    private var current: AppTab { AppTab(rawValue: selection) ?? .clubhouse }
 
     var body: some View {
         Menu {
@@ -95,8 +98,13 @@ private struct TabMenuButton: View {
             }
             .pickerStyle(.inline)
         } label: {
-            Label("Sections", systemImage: "sidebar.left")
+            // Drawn as text so the toolbar keeps it beside the clock (icon-only buttons are moved into the side bar), and left
+            // to the toolbar to style, so it looks like the screen's own buttons.
+            Text(Image(current.icon).renderingMode(.template))
         }
+        .buttonBorderShape(.circle)
+        .accessibilityLabel("Sections")
+        .accessibilityValue(current.title)
     }
 }
 
@@ -112,7 +120,9 @@ private struct TabMenuToolbar: ViewModifier {
             .toolbarVisibility(horizontalSizeClass == .regular ? .hidden : .automatic, for: .tabBar)
             .toolbar {
             if horizontalSizeClass == .regular, let selection {
-                ToolbarItem(placement: .topBarLeading) {
+                // Its own group beside the clock, apart from the screen's actions.
+                ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                ToolbarItem(placement: .topBarTrailing) {
                     TabMenuButton(selection: selection)
                 }
             }
@@ -121,7 +131,7 @@ private struct TabMenuToolbar: ViewModifier {
 }
 
 extension View {
-    /// Adds the section menu to the leading corner of a section's root screen when the screen is wide.
+    /// Adds the section menu, as an avatar beside the clock, to a section's root screen when the screen is wide.
     func tabMenuToolbar() -> some View {
         modifier(TabMenuToolbar())
     }
