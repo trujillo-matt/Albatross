@@ -11,6 +11,17 @@ struct ContentView: View {
     @Binding var pendingRoundID: UUID?
     @Binding var pendingNewRound: Bool
 
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    /// How many open screens, like a scorecard, have asked for the tab bar to stay hidden.
+    @State private var screensHidingTabBar = 0
+
+    /// A wide screen gives its whole width to the screen itself and offers the sections from a toolbar button instead. An open
+    /// scorecard also hides the tab bar, and says so here: when the device is folded, the section's own "automatic" would
+    /// otherwise win over the scorecard's request and bring the tab bar back over the cover.
+    private var tabBarVisibility: Visibility {
+        horizontalSizeClass == .regular || screensHidingTabBar > 0 ? .hidden : .automatic
+    }
+
     var body: some View {
         TabView(selection: $selectedTab) {
             Tab(AppTab.clubhouse.title, image: AppTab.clubhouse.icon, value: AppTab.clubhouse.rawValue) {
@@ -24,25 +35,31 @@ struct ContentView: View {
                         pendingNewRound = true
                     }
                 )
+                .toolbarVisibility(tabBarVisibility, for: .tabBar)
             }
 
             Tab(AppTab.scorecards.title, image: AppTab.scorecards.icon, value: AppTab.scorecards.rawValue) {
                 ScorecardsView(pendingRoundID: $pendingRoundID, pendingNewRound: $pendingNewRound)
+                    .toolbarVisibility(tabBarVisibility, for: .tabBar)
             }
 
             Tab(AppTab.tournaments.title, image: AppTab.tournaments.icon, value: AppTab.tournaments.rawValue) {
                 TournamentListView()
+                    .toolbarVisibility(tabBarVisibility, for: .tabBar)
             }
 
             Tab(AppTab.stats.title, image: AppTab.stats.icon, value: AppTab.stats.rawValue) {
                 StatsView()
+                    .toolbarVisibility(tabBarVisibility, for: .tabBar)
             }
 
             Tab(AppTab.profile.title, image: AppTab.profile.icon, value: AppTab.profile.rawValue) {
                 ProfileView()
+                    .toolbarVisibility(tabBarVisibility, for: .tabBar)
             }
         }
         .environment(\.tabSelection, $selectedTab)
+        .environment(\.screensHidingTabBar, $screensHidingTabBar)
     }
 }
 
@@ -79,6 +96,8 @@ enum AppTab: Int, CaseIterable, Identifiable {
 extension EnvironmentValues {
     /// The selected section, so a screen can offer the section menu without being handed the binding.
     @Entry var tabSelection: Binding<Int>?
+    /// A screen that hides the tab bar adds one while it is on screen, so the tab bar stays hidden when the layout changes.
+    @Entry var screensHidingTabBar: Binding<Int>?
 }
 
 /// The button that opens the sections as a bubble. It shows the section you are in, in a circle of its own beside the clock,
@@ -113,11 +132,9 @@ private struct TabMenuToolbar: ViewModifier {
     @Environment(\.tabSelection) private var selection
 
     func body(content: Content) -> some View {
-        // A wide screen (an open iPhone Duo, an iPad) gives its whole width to the screen itself: the sections are one tap
-        // away in a bubble from a toolbar button instead of a sidebar or tab bar. This sits inside the section's own
-        // navigation stack so a screen pushed on top, like an open scorecard, can still hide the tab bar itself.
+        // A wide screen (an open iPhone Duo, an iPad) has no tab bar: the sections are one tap away in a bubble from a
+        // toolbar button. ContentView hides the tab bar itself.
         content
-            .toolbarVisibility(horizontalSizeClass == .regular ? .hidden : .automatic, for: .tabBar)
             .toolbar {
             if horizontalSizeClass == .regular, let selection {
                 // Its own group beside the clock, apart from the screen's actions.

@@ -50,6 +50,7 @@ struct BookletView: View {
     @Environment(CardAppearance.self) private var appearance
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.screensHidingTabBar) private var screensHidingTabBar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var page: BookletPage? = .cover
@@ -141,6 +142,8 @@ struct BookletView: View {
         .toolbar { toolbarContent(round) }
         // An open booklet takes the whole screen; Back returns to the library.
         .toolbarVisibility(.hidden, for: .tabBar)
+        .onAppear { screensHidingTabBar?.wrappedValue += 1 }
+        .onDisappear { screensHidingTabBar?.wrappedValue -= 1 }
         // While scoring, the clock and status sit along the top beside the camera and the paper keeps its full width.
         .horizontalToolbarWhereAvailable()
         .sheet(isPresented: $showEditRound) {
