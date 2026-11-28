@@ -8,6 +8,8 @@ private func openSection(_ name: String, in app: XCUIApplication, file: StaticSt
     let tabButton = app.buttons[name].firstMatch
     let deadline = Date().addingTimeInterval(25)
     while !menu.exists && !tabButton.exists && Date() < deadline { Thread.sleep(forTimeInterval: 0.25) }
+    // The layout can briefly show a tab bar before settling on the wide one, so let it settle.
+    Thread.sleep(forTimeInterval: 1.5)
     if menu.exists {
         menu.tap()
         let item = app.buttons[name].firstMatch
