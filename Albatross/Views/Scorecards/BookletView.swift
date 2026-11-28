@@ -388,10 +388,15 @@ private struct BookletPages: View {
     /// shut as it scrolls back. Reduce Motion drops the swing for a fade.
     private func coverLayer(progress: CGFloat, reduceMotion: Bool) -> some View {
         let opened = Double(min(max(progress, 0), 1))
+        // Edge-on at 90 degrees, when the cover is invisible, so it can simply be dropped there.
+        let visible = reduceMotion ? 1 - opened : (opened < 0.97 ? 1.0 : 0)
         return pageContent(.cover)
-            .containerRelativeFrame([.horizontal, .vertical])
-            .rotation3DEffect(.degrees(reduceMotion ? 0 : opened * -100), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.45)
-            .opacity(reduceMotion ? 1 - opened : (opened < 0.6 ? 1 : max(0, 1 - (opened - 0.6) / 0.4)))
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            // The cover turns away from the light as it opens, and throws a shadow on the page under it.
+            .overlay { Color.black.opacity(reduceMotion ? 0 : opened * 0.28).allowsHitTesting(false) }
+            .rotation3DEffect(.degrees(reduceMotion ? 0 : opened * -92), axis: (x: 0, y: 1, z: 0), anchor: .leading, perspective: 0.35)
+            .shadow(color: .black.opacity(reduceMotion ? 0 : 0.35 * opened), radius: 20, x: 10)
+            .opacity(visible)
             .allowsHitTesting(false)
     }
 
@@ -399,9 +404,10 @@ private struct BookletPages: View {
     private func pageContent(_ bookletPage: BookletPage) -> some View {
         switch bookletPage {
         case .cover:
-            CourseCoverView(round: round, fillsSpace: true)
-                .padding(.top, insets.top + 12)
-                .padding(.bottom, insets.bottom + 12)
+            // The same size as the pages, edge to edge, so that it opens onto the first page like a real cover.
+            CourseCoverView(
+                round: round, fillsSpace: true,
+                contentInsets: EdgeInsets(top: max(insets.top, 60), leading: 0, bottom: insets.bottom + 12, trailing: 0))
         case .front:
             paper(holes: 1...9, showsHeader: true)
         case .back:

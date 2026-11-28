@@ -95,6 +95,9 @@ struct CourseCoverView: View {
     let round: Round
     /// When true the cover stretches to fill the space it is given instead of keeping a booklet's proportions.
     var fillsSpace = false
+    /// Open in the booklet, the paper fills the whole page like the interior pages do; these keep the border and the writing
+    /// clear of the buttons that float over the top and the home bar at the bottom.
+    var contentInsets = EdgeInsets()
 
     @Environment(CardAppearance.self) private var appearance
 
@@ -132,7 +135,9 @@ struct CourseCoverView: View {
                 shape.fill(paper)
                 spine(width: width)
                 border(width: width, corner: corner)
+                    .padding(contentInsets)
                 content(width: width)
+                    .padding(contentInsets)
             }
             .clipShape(shape)
             .shadow(color: .black.opacity(0.16), radius: width * 0.025, x: 0, y: width * 0.015)
