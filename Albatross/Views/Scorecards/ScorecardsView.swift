@@ -69,8 +69,9 @@ struct ScorecardsView: View {
             }
         }
         #endif
-        .onChange(of: pendingRoundID.wrappedValue) { _, newValue in handlePendingRound(newValue) }
-        .onChange(of: pendingNewRound.wrappedValue) { _, trigger in
+        // initial: the Scorecards tab is first built by the very tap that sets these, so a plain onChange misses it.
+        .onChange(of: pendingRoundID.wrappedValue, initial: true) { _, newValue in handlePendingRound(newValue) }
+        .onChange(of: pendingNewRound.wrappedValue, initial: true) { _, trigger in
             guard trigger else { return }
             pendingNewRound.wrappedValue = false
             // Start from the library so the sheet doesn't compete with an open booklet.
