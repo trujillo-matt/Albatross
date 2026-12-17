@@ -138,6 +138,11 @@ struct AlbatrossApp: App {
                        let tab = Int(arguments[flag + 1]) {
                         selectedTab = tab
                     }
+                    // -demo-rounds fills the app with ten finished rounds of a made-up 8 handicap golfer, once.
+                    if CommandLine.arguments.contains(RoundDemo.launchArgument),
+                       !roundStore.rounds.contains(where: { $0.courseName == "Pine Valley Muni" }) {
+                        RoundDemo.makeRounds().forEach { roundStore.add($0) }
+                    }
                     // UI tests launch with this argument to start from one empty in-progress round.
                     if CommandLine.arguments.contains("-uitest-seed-round"),
                        !roundStore.rounds.contains(where: { $0.courseName == "UI Test Course" }) {

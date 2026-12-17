@@ -136,7 +136,8 @@ struct CourseCoverView: View {
                 spine(width: width)
                 border(width: width, corner: corner)
                     .padding(contentInsets)
-                content(width: width)
+                // The writing is sized from the width, but never more than the height can hold (a phone on its side).
+                content(width: min(width, (proxy.size.height - contentInsets.top - contentInsets.bottom) * 0.85))
                     .padding(contentInsets)
             }
             .clipShape(shape)

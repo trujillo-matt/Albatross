@@ -50,6 +50,7 @@ struct BookletView: View {
     @Environment(CardAppearance.self) private var appearance
     @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @Environment(\.screensHidingTabBar) private var screensHidingTabBar
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -83,8 +84,15 @@ struct BookletView: View {
         }
     }
 
-    private var isSpread: Bool { horizontalSizeClass == .regular }
-    private var showsStrip: Bool { isSpread || page != .cover }
+    /// A short screen, like an iPhone on its side: one page with the holes across it, and the pencil strip beside it.
+    private var isShort: Bool { verticalSizeClass == .compact }
+    /// A large iPhone on its side is wide but too short for two pages, so it is not a spread.
+    private var isSpread: Bool { horizontalSizeClass == .regular && !isShort }
+
+    /// How far down the floating back and options buttons reach, plus a gap, for when the layout reports no top inset.
+    static let floatingButtonsClearance: CGFloat = 76
+    // On a short screen the strip is always there, so the page does not change width while the cover opens.
+    private var showsStrip: Bool { isSpread || isShort || page != .cover }
 
     // MARK: - Layout
 
@@ -94,13 +102,15 @@ struct BookletView: View {
         GeometryReader { proxy in
             let insets = proxy.safeAreaInsets
             // The measured strip already includes its own padding above the home bar, so only the gap above it is added.
-            let bottomReserve = showsStrip
+            let bottomReserve = showsStrip && !isShort
                 ? stripHeight + 12
                 : insets.bottom + 12
+            // AnyLayout keeps the pages' identity, and so the open page, when the device is turned.
+            let arrangement = isShort
+                ? AnyLayout(HStackLayout(spacing: 0))
+                : AnyLayout(ZStackLayout(alignment: .bottom))
 
-            ZStack(alignment: .bottom) {
-                Color(uiColor: .systemGroupedBackground)
-
+            arrangement {
                 BookletPages(
                     round: round,
                     activeHole: $activeHole,
@@ -109,6 +119,7 @@ struct BookletView: View {
                     insets: insets,
                     bottomReserve: bottomReserve,
                     isSpread: isSpread,
+                    isShort: isShort,
                     spineEmphasis: spineEmphasis)
 
                 if showsStrip {
@@ -121,21 +132,28 @@ struct BookletView: View {
                         putts: round.putts(on: activeHole),
                         greenInRegulation: round.greenInRegulation(on: activeHole),
                         canUndo: !scoreHistory.isEmpty,
+                        isNarrow: isShort,
                         onScore: { record($0) },
                         onPutts: { recordPutts($0) },
                         onGreen: { recordGreen($0) },
                         onUndo: { undoLastScore() },
                         onFinish: { showFinishConfirm = true }
                     )
-                    .padding(.horizontal, 12)
-                    .padding(.bottom, max(insets.bottom, 12))
+                    .padding(.horizontal, isShort ? 8 : 12)
+                    .padding(.bottom, max(insets.bottom, isShort ? 8 : 12))
+                    // Beside the page, the strip starts under the floating options button.
+                    .padding(.top, isShort ? 68 : 0)
+                    .frame(width: isShort ? 312 : nil)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { stripHeight = $0 }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
+            .background(Color(uiColor: .systemGroupedBackground))
             .animation(reduceMotion ? nil : .snappy, value: showsStrip)
         }
+        // The card is a fixed sheet of 18 holes: past these sizes it no longer fits the screen.
+        .dynamicTypeSize(...(isShort ? DynamicTypeSize.large : DynamicTypeSize.xxLarge))
         .ignoresSafeArea(.container, edges: .vertical)
         .navigationTitle("")
         .navigationBarTitleDisplayMode(.inline)
@@ -324,6 +342,7 @@ private struct BookletPages: View {
     let insets: EdgeInsets
     let bottomReserve: CGFloat
     let isSpread: Bool
+    let isShort: Bool
     let spineEmphasis: Bool
 
     @Environment(CardAppearance.self) private var appearance
@@ -359,7 +378,7 @@ private struct BookletPages: View {
             .scrollTargetBehavior(.paging)
             .scrollPosition(id: $page)
             .scrollIndicators(.hidden)
-            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x } action: { _, offset in scrollOffset = offset }
+            .onScrollGeometryChange(for: CGFloat.self) { $0.contentOffset.x + $0.contentInsets.leading } action: { _, offset in scrollOffset = offset }
 
             coverLayer(progress: scrollOffset / max(pageWidth, 1), reduceMotion: reduceMotion)
         }
@@ -411,7 +430,7 @@ private struct BookletPages: View {
             // The same size as the pages, edge to edge, so that it opens onto the first page like a real cover.
             CourseCoverView(
                 round: round, fillsSpace: true,
-                contentInsets: EdgeInsets(top: max(insets.top, 60), leading: 0, bottom: insets.bottom + 12, trailing: 0))
+                contentInsets: EdgeInsets(top: isShort ? 12 : max(insets.top, 60), leading: 0, bottom: insets.bottom + 12, trailing: 0))
         case .front:
             paper(holes: 1...9, showsHeader: true)
         case .back:
@@ -441,9 +460,10 @@ private struct BookletPages: View {
             // The back and options buttons float over the top of a single page. Where the system reports no top inset
             // (the Duo's outer screen) they end about 72 points down, so the banner starts a clear 16 points below them.
             // A spread has no room to spare.
-            topInset: isSpread ? insets.top : max(insets.top, 76),
+            topInset: isSpread || isShort ? insets.top : max(insets.top, BookletView.floatingButtonsClearance),
             bottomReserve: bottomReserve,
             opensCourse: showsHeader,
+            isShort: isShort,
             paper: appearance.pageColor(for: round),
             ink: appearance.ink(for: round),
             tracks: appearance.tracksPuttsAndGreens,
@@ -507,6 +527,19 @@ private struct StripPressStyle: ButtonStyle {
     }
 }
 
+/// A strip button's label with either part left out where room is short.
+private struct StripLabelStyle: LabelStyle {
+    let showsIcon: Bool
+    let showsTitle: Bool
+
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            if showsIcon { configuration.icon }
+            if showsTitle { configuration.title }
+        }
+    }
+}
+
 private struct PencilStrip: View {
     let hole: Int
     let par: Int
@@ -516,6 +549,8 @@ private struct PencilStrip: View {
     let putts: Int?
     let greenInRegulation: Bool?
     let canUndo: Bool
+    /// Beside the page there is less width, so Undo is its arrow alone.
+    var isNarrow = false
     var onScore: (Int?) -> Void
     var onPutts: (Int?) -> Void
     var onGreen: (Bool) -> Void
@@ -544,18 +579,23 @@ private struct PencilStrip: View {
                 if canUndo {
                     Button(action: onUndo) {
                         Label("Undo", systemImage: "arrow.uturn.backward")
+                            .labelStyle(StripLabelStyle(showsIcon: true, showsTitle: !isNarrow))
                             .appFont(.small, weight: .medium)
                             .padding(.horizontal, 12)
-                            .frame(minHeight: 44)
+                            .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(StripPressStyle())
+                    .accessibilityLabel("Undo")
                     .accessibilityHint("Takes back the last score")
                 }
                 if holesPlayed > 0 {
                     Button(action: onFinish) {
                         Label("Finish \(holesPlayed)/18", systemImage: "flag.checkered")
+                            .labelStyle(StripLabelStyle(showsIcon: !isNarrow, showsTitle: true))
                             .appFont(.small, weight: .medium)
+                            .lineLimit(1)
+                            .fixedSize()
                             .padding(.horizontal, 12)
                             .frame(minHeight: 44)
                             .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -644,6 +684,8 @@ private struct PencilStrip: View {
             VStack(spacing: 0) {
                 Text(title)
                     .appFont(.small)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
                 Text("\(value)")
                     .font(.custom(BookletStyle.pencilFontName, size: 28))
             }
@@ -723,6 +765,7 @@ private struct PaperPage: View {
     let topInset: CGFloat
     let bottomReserve: CGFloat
     let opensCourse: Bool
+    let isShort: Bool
     let paper: Color
     let ink: Color
     let tracks: Bool
@@ -731,7 +774,7 @@ private struct PaperPage: View {
 
     @State private var size: CGSize = .zero
 
-    private var holesAcross: Bool { size.width > size.height * 1.15 }
+    private var holesAcross: Bool { isShort || size.width > size.height * 1.15 }
 
     var body: some View {
         VStack(spacing: 12) {
@@ -765,6 +808,8 @@ private struct PaperPage: View {
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
                 .minimumScaleFactor(0.7)
+                // Keeps a long name out from under the floating back and options buttons.
+                .padding(.horizontal, 44)
             Text(subtitle)
                 .appFont(.small)
                 .foregroundStyle(.secondary)
@@ -1032,6 +1077,8 @@ private struct DownTable: View {
                 .appFont(.small, weight: .semibold)
                 .textCase(.uppercase)
                 .tracking(0.8)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .foregroundStyle(ink)
         case .yards:    Text(round.yardTotal(range).map(String.init) ?? "")
         case .handicap: Text("")
