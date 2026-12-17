@@ -366,6 +366,10 @@ private struct NewsRow: View {
 struct TournamentInfoCard: View {
     let tournament: Tournament
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The label column grows with the text, so "Courses" never breaks mid-word. Matches appFont(.small).
+    @ScaledMetric(relativeTo: .subheadline) private var labelWidth: CGFloat = 64
+
     private var courses: String {
         var names = tournament.sessions.sorted { ($0.dayNumber, $0.sessionNumber) < ($1.dayNumber, $1.sessionNumber) }.compactMap(\.courseName)
         if names.isEmpty { names = tournament.courses.map(\.courseName) }
@@ -399,11 +403,14 @@ struct TournamentInfoCard: View {
     }
 
     private func row(_ title: String, _ value: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
+        // At accessibility sizes a side-by-side label leaves the value too little room, so it goes above instead.
+        (dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))) {
             Text(title)
                 .appFont(.small)
                 .foregroundStyle(.secondary)
-                .frame(width: 64, alignment: .leading)
+                .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : labelWidth, alignment: .leading)
             Text(value)
                 .appFont(.small)
                 .frame(maxWidth: .infinity, alignment: .leading)

@@ -242,17 +242,24 @@ private struct WalletCard: View {
             // The edge that always shows.
             HStack(alignment: .center, spacing: 12) {
                 VStack(alignment: .leading, spacing: 2) {
+                    // Two lines fit the edge at every text size, since the peek scales with the same style.
                     Text(round.courseName)
                         .appFont(.large, weight: .semibold)
                         .foregroundStyle(ink)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .minimumScaleFactor(0.7)
                     Text(round.date.formatted(date: .abbreviated, time: .omitted))
                         .appFont(.small)
                         .foregroundStyle(ink.opacity(0.7))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                 }
                 Spacer(minLength: 8)
                 scoreMark
+                    // The pencil score never wraps, and stops growing before it crowds out the course name.
+                    // VoiceOver reads it from the card's label, so the cap costs no information.
+                    .fixedSize()
+                    .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
             }
             .padding(.horizontal, 20)
             .frame(height: peek)

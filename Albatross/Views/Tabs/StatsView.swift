@@ -6,6 +6,8 @@ struct StatsView: View {
     @Environment(RoundStore.self) private var store
     @Environment(CardAppearance.self) private var appearance
     @Environment(\.colorScheme) private var colorScheme
+    /// The percentage column; grows with the text so "100%" never wraps. Matches appFont(.small).
+    @ScaledMetric(relativeTo: .subheadline) private var percentColumnWidth: CGFloat = 48
 
     private var stats: RoundStats { RoundStats(rounds: store.rounds) }
 
@@ -190,7 +192,8 @@ struct StatsView: View {
                             Text(percent(entry.count, of: total))
                                 .appFont(.small, monospacedDigit: true)
                                 .foregroundStyle(.secondary)
-                                .frame(width: 48, alignment: .trailing)
+                                .fixedSize()
+                                .frame(minWidth: percentColumnWidth, alignment: .trailing)
                         }
                         .accessibilityElement(children: .combine)
                     }

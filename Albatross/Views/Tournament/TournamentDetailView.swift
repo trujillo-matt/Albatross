@@ -696,6 +696,9 @@ struct TeeTimeCard: View {
     let me: UUID?
 
     @State private var showAll = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    /// The time column grows with the text, so "Sat 10:30 AM" never wraps. Matches appFont(.small).
+    @ScaledMetric(relativeTo: .subheadline) private var timeWidth: CGFloat = 96
 
     private var sessionsWithTeeTimes: [TournamentSession] {
         tournament.sortedSessions.filter { s in tournament.teeTimes.contains { $0.sessionID == s.id } }
@@ -747,10 +750,13 @@ struct TeeTimeCard: View {
                                 .appFont(.small, weight: .semibold)
                                 .padding(.top, 4)
                             ForEach(groups(in: s), id: \.time) { group in
-                                HStack(alignment: .firstTextBaseline) {
+                                // At accessibility sizes the time goes above the names, which then get the full width.
+                                (dynamicTypeSize.isAccessibilitySize
+                                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
+                                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline))) {
                                     Text(label(group.time))
                                         .appFont(.small, monospacedDigit: true)
-                                        .frame(width: 96, alignment: .leading)
+                                        .frame(width: dynamicTypeSize.isAccessibilitySize ? nil : timeWidth, alignment: .leading)
                                     Text(group.names.joined(separator: ", "))
                                         .appFont(.small)
                                         .foregroundStyle(.secondary)

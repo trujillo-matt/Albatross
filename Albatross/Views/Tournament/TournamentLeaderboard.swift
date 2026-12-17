@@ -231,6 +231,8 @@ struct TournamentLeaderboard<Destination: View>: View {
                 isLeading: false)
         }
         .frame(minHeight: rowHeight)
+        // A fixed broadcast grid: past this size the names cannot fit beside the result. VoiceOver reads the full row.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityLabel(for: matchup, live: live))
     }
@@ -253,15 +255,21 @@ struct TournamentLeaderboard<Destination: View>: View {
             ForEach(names) { name in
                 HStack(spacing: 4) {
                     if name.isCaptain { CaptainBadge(size: 14) }
-                    Text(name.text)
-                        .appFont(nameSize, weight: .semibold)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                    // "M TRUJILLO" when it fits, else the surname alone, shrunk if need be, rather than "M TRUJI…".
+                    ViewThatFits(in: .horizontal) {
+                        Text(name.text)
+                        Text(name.text.split(separator: " ").last.map(String.init) ?? name.text)
+                            .minimumScaleFactor(0.6)
+                    }
+                    .appFont(nameSize, weight: .semibold)
+                    .lineLimit(1)
                 }
             }
         }
+        .layoutPriority(1)
         let edge = Text(edgeText)
             .appFont(.small, weight: .semibold, monospacedDigit: true)
+            .fixedSize()
             .frame(minWidth: 16)
 
         return HStack(spacing: 8) {
